@@ -1,0 +1,18 @@
+[package]
+name = "jsbot"
+version = "6.1.0"
+edition = "2021"
+description = "JsBOT RPA en Rust — Motor nativo con UI Web local, ETL y Camino B"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+calamine = { version = "0.39", default-features = false, features = ["dates"] }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

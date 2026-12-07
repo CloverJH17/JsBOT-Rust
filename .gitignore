@@ -1,0 +1,9 @@
+/target/
+*.exe
+jsbot_config.json
+jsbot_browser_profile/
+logs/
+Planillas/
+Reportes_Auditoria/
+pruebas_etl/
+.agents/

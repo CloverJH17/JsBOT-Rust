@@ -1,0 +1,92 @@
+name: Compilar JsBOT (Windows + Linux 64/32 bits)
+
+on:
+  push:
+    branches: [ main, rust ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows 64-bit
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin_name: jsbot.exe
+            artifact: jsbot-windows-x64.exe
+          - name: Windows 32-bit
+            os: windows-latest
+            target: i686-pc-windows-msvc
+            bin_name: jsbot.exe
+            artifact: jsbot-windows-x86.exe
+          - name: Linux 64-bit (Estático musl / Canaima 64)
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            bin_name: jsbot
+            artifact: jsbot-linux-x64
+          - name: Linux 32-bit (Estático musl / Canaima 32)
+            os: ubuntu-latest
+            target: i686-unknown-linux-musl
+            bin_name: jsbot
+            artifact: jsbot-linux-i686
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust y target ${{ matrix.target }}
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Instalar herramientas musl (solo Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools gcc-multilib
+
+      - name: Ejecutar pruebas unitarias
+        if: matrix.target == 'x86_64-pc-windows-msvc' || matrix.target == 'x86_64-unknown-linux-musl'
+        run: cargo test
+
+      - name: Compilar binario optimizado
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Preparar artefacto
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${{ matrix.artifact }}"
+
+      - name: Subir binario compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+
+  publish-release:
+    name: Publicar GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artefactos compilados
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Crear Release y adjuntar binarios
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/*
